@@ -20,7 +20,9 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pinned: on ubuntu-latest (26.04) `sudo -E` drops the environment, which
+    # breaks jirutka/setup-alpine ("INPUT_APK_TOOLS_URL: unbound variable").
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
 
