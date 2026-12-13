@@ -1,0 +1,61 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcusb"
+version = "2026.03.06.2"
+description = "USB MCP server — enumerate, inspect, and transfer data with USB devices"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{name = "Ryan Malloy", email = "ryan@supported.systems"}]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: System :: Hardware :: Universal Serial Bus (USB)",
+]
+dependencies = [
+    "fastmcp>=3.0",
+    "pyusb>=1.3.1",
+]
+
+[project.urls]
+Homepage = "https://warehack.ing"
+Repository = "https://git.supported.systems/warehack.ing/mcusb"
+
+[project.scripts]
+mcusb = "mcusb.server:main"
+
+[project.optional-dependencies]
+hotplug = [
+    "pyudev>=0.24.4",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mcusb"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9.0",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.25",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 99
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP"]

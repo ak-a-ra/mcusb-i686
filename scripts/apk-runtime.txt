@@ -1,0 +1,9 @@
+# Alpine packages the laptop needs at runtime (one per line).
+# The native Python packages are taken from Alpine because PyPI has no
+# prebuilt i686/musl wheel for them (checked 2026-12-14): cryptography, cffi, PyYAML.
+python3
+py3-pip
+libusb
+py3-cryptography
+py3-cffi
+py3-yaml

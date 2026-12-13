@@ -1,0 +1,10 @@
+# /etc/conf.d/mcusb
+#
+# MCUSB_HOST: address to listen on.
+#   127.0.0.1 = this laptop only (safe default).
+#   To reach it from your phone over Tailscale, set it to the laptop's
+#   Tailscale IP (run `tailscale ip -4`). Do NOT use 0.0.0.0: the server has
+#   no login, so anyone who can reach the port can use your USB devices.
+export MCUSB_TRANSPORT=http
+export MCUSB_HOST=127.0.0.1
+export MCUSB_PORT=8765

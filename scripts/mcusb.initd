@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+# OpenRC service for the mcusb HTTP MCP server.
+# Settings live in /etc/conf.d/mcusb.
+
+name="mcusb"
+description="mcusb USB MCP server (HTTP)"
+command="/opt/mcusb/bin/mcusb"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+output_log="/var/log/mcusb.log"
+error_log="/var/log/mcusb.log"
+
+depend() {
+	need net
+}

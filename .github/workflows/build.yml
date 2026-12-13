@@ -1,0 +1,125 @@
+name: build-alpine-x86
+
+# Builds mcusb inside Alpine v3.25 x86 (i686, musl), runs the tests and an HTTP
+# smoke test there, and packs an offline install bundle.
+# Push a tag like v2026.12.14 to also publish a GitHub release.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ALPINE_BRANCH: v3.25
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Alpine ${{ env.ALPINE_BRANCH }} (x86)
+        uses: jirutka/setup-alpine@v1
+        with:
+          arch: x86
+          branch: ${{ env.ALPINE_BRANCH }}
+
+      - name: Install system packages
+        shell: alpine.sh --root {0}
+        run: |
+          set -eu
+          cat /etc/alpine-release
+          test "$(apk --print-arch)" = x86
+          # build-only tools (cargo/rust/openssl-dev are a fallback in case pip
+          # must compile a package that has no wheel and no new-enough apk build)
+          apk add --no-cache build-base python3-dev libffi-dev libusb-dev linux-headers \
+            cargo rust openssl-dev
+          apk add --no-cache $(grep -v '^#' scripts/apk-runtime.txt)
+          python3 - <<'PY'
+          import struct, sys, sysconfig
+          assert struct.calcsize("P") == 4, "python is not 32-bit"
+          print(sys.version)
+          print(sysconfig.get_platform())
+          PY
+
+      - name: Build wheelhouse
+        shell: alpine.sh --root {0}
+        run: |
+          set -eux
+          python3 -m venv --system-site-packages --without-pip /opt/mcusb
+          /opt/mcusb/bin/python -m pip install .
+          # wheels for every package pip put into the venv (system ones are skipped)
+          /opt/mcusb/bin/python -m pip freeze --local | grep -vi '^mcusb==' > requirements.lock
+          cat requirements.lock
+          mkdir -p wheelhouse
+          /opt/mcusb/bin/python -m pip wheel -r requirements.lock -w wheelhouse
+          /opt/mcusb/bin/python -m pip wheel . --no-deps -w wheelhouse
+          ls -l wheelhouse
+
+      - name: Check libusb loads, run tests, run HTTP smoke test
+        shell: alpine.sh --root {0}
+        run: |
+          set -eux
+          /opt/mcusb/bin/python -c "import usb.backend.libusb1 as b; assert b.get_backend() is not None, 'libusb backend not found'"
+          /opt/mcusb/bin/python -m pip install pytest pytest-asyncio
+          /opt/mcusb/bin/python -m pytest tests -q
+          MCUSB_TRANSPORT=http MCUSB_HOST=127.0.0.1 MCUSB_PORT=8765 /opt/mcusb/bin/mcusb > server.log 2>&1 &
+          pid=$!
+          status=0
+          /opt/mcusb/bin/python scripts/smoke_http.py http://127.0.0.1:8765/mcp || status=$?
+          kill "$pid" || true
+          cat server.log
+          exit "$status"
+
+      - name: Test the offline install into a fresh venv
+        shell: alpine.sh --root {0}
+        run: |
+          set -eux
+          python3 -m venv --system-site-packages --without-pip /tmp/fresh
+          /tmp/fresh/bin/python -m pip install --no-index --find-links wheelhouse mcusb
+          /tmp/fresh/bin/python -c "import mcusb, fastmcp; print('import ok', mcusb.__version__)"
+
+      - name: Pack bundle
+        shell: alpine.sh --root {0}
+        run: |
+          set -eux
+          mkdir -p bundle dist
+          cp -r wheelhouse bundle/wheelhouse
+          cp scripts/install-alpine.sh bundle/install.sh
+          cp scripts/apk-runtime.txt scripts/mcusb.initd scripts/mcusb.confd scripts/smoke_http.py bundle/
+          cut -d. -f1,2 /etc/alpine-release > bundle/ALPINE_VERSION
+          tar czf dist/mcusb-alpine3.25-x86.tar.gz -C bundle .
+          cd dist
+          sha256sum mcusb-alpine3.25-x86.tar.gz > SHA256SUMS
+          ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcusb-alpine-x86
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcusb-alpine-x86
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "mcusb $GITHUB_REF_NAME (Alpine 3.25 x86)" \
+            --notes "Offline install bundle for Alpine 3.25 x86 (i686). On the laptop, as root: tar xzf mcusb-alpine3.25-x86.tar.gz && sh install.sh. Built and smoke-tested in CI on Alpine v3.25 x86; not tested on real hardware. The HTTP server has no login: bind it to localhost or your Tailscale IP only."
