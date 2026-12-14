@@ -27,13 +27,15 @@ sh install.sh
 Then edit `/etc/conf.d/mcusb`, run `rc-service mcusb start`, and check it with
 `/opt/mcusb/bin/python smoke_http.py http://<host>:8765/mcp`.
 
-The bundle must match the laptop's Alpine release (same Python). Native packages that have no
-i686/musl wheel on PyPI (cryptography, cffi, PyYAML) come from Alpine's own packages.
+The bundle must match the laptop's Alpine release (same Python, 3.14 on Alpine 3.25). PyPI has no
+i686/musl wheel for cryptography, cffi, PyYAML and pydantic-core, so CI compiles them into the
+bundle. A normal CI run takes about 15 minutes for that reason.
 
 ## Build a release
 
-Push a tag: `git tag v2026.12.14 && git push origin v2026.12.14`. Or run the workflow by hand
-(Actions tab, build-alpine-x86) to get the bundle as a build artifact without a release.
+A push to `main` builds and tests only. A release is made when you push a `v*` tag, push a commit
+whose message starts with `release:`, or run the workflow by hand (Actions tab, build-alpine-x86).
+The bundle is also kept as a build artifact on every run.
 
 ## Upstream README (mcusb)
 

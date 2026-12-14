@@ -116,7 +116,12 @@ jobs:
           path: dist/*
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Releases on a v* tag push, on a manual run, or on a push to main whose
+    # commit message starts with "release:" (the tag is then created by this job).
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:'))
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -130,7 +135,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          set -eu
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v$(date -u +%Y.%m.%d).$GITHUB_RUN_NUMBER"
+          fi
+          gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "mcusb $GITHUB_REF_NAME (Alpine 3.25 x86)" \
+            --target "$GITHUB_SHA" \
+            --title "mcusb $TAG (Alpine 3.25 x86)" \
             --notes "Offline install bundle for Alpine 3.25 x86 (i686). On the laptop, as root: tar xzf mcusb-alpine3.25-x86.tar.gz && sh install.sh. Built and smoke-tested in CI on Alpine v3.25 x86; not tested on real hardware. The HTTP server has no login: bind it to localhost or your Tailscale IP only."
