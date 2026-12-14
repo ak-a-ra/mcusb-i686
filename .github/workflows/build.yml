@@ -57,11 +57,20 @@ jobs:
           python3 -m venv --system-site-packages --without-pip /opt/mcusb
           /opt/mcusb/bin/python -m pip install .
           # wheels for every package pip put into the venv (system ones are skipped)
-          /opt/mcusb/bin/python -m pip freeze --local | grep -vi '^mcusb==' > requirements.lock
+          /opt/mcusb/bin/python -m pip freeze --local | grep -vi '^mcusb' > requirements.lock
           cat requirements.lock
           mkdir -p wheelhouse
           /opt/mcusb/bin/python -m pip wheel -r requirements.lock -w wheelhouse
           /opt/mcusb/bin/python -m pip wheel . --no-deps -w wheelhouse
+          # Some builds (e.g. pydantic-core via maturin) get tagged linux_x86_64 because
+          # the 64-bit kernel is reported, but the binary is 32-bit. Fix the tag, or pip
+          # on the laptop will not accept the wheel.
+          /opt/mcusb/bin/python -m pip install wheel
+          for w in wheelhouse/*linux_x86_64.whl; do
+            [ -e "$w" ] || continue
+            /opt/mcusb/bin/python -m wheel tags --platform-tag linux_i686 --remove "$w"
+          done
+          if ls wheelhouse | grep -q x86_64; then echo "wheel with x86_64 tag left over" >&2; exit 1; fi
           ls -l wheelhouse
 
       - name: Check libusb loads, run tests, run HTTP smoke test

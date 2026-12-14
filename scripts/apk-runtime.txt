@@ -1,6 +1,7 @@
 # Alpine packages the laptop needs at runtime (one per line).
-# The native Python packages are taken from Alpine because PyPI has no
-# prebuilt i686/musl wheel for them (checked 2026-12-14): cryptography, cffi, PyYAML.
+# PyPI has no prebuilt i686/musl wheel for cryptography, cffi, PyYAML and
+# pydantic-core, so CI compiles them into the wheelhouse. These apk packages
+# are kept so their shared libraries (libssl, libffi, ...) are on the laptop.
 python3
 py3-pip
 libusb
